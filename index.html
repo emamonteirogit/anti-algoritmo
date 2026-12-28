@@ -22,8 +22,7 @@
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Anti-Algoritmo · Planes espontáneos</title><script>window.SUPABASE_PUBLISHABLE_KEY="sb_publishable_Z9RbPeIMiikK86wkxBKdIA_kZ30y5D0";</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<title>Anti-Algoritmo · Planes espontáneos</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#070f2b;color:#0b1220}
 a{color:#007a6e} .wrap{max-width:720px;margin:0 auto;padding:16px 16px 90px}
@@ -47,6 +46,14 @@ input.err,select.err,textarea.err{border:2px solid #ef4444} .error{color:#dc2626
 </head>
 <body>
 <div class="wrap">
+
+<div id="ubicModal" class="card hidden" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(100% - 24px);max-width:520px;z-index:99;border:2px solid #070f2b">
+<h3 style="margin:0">📍 ¿Dónde estás?</h3><p class="small">Escribí tu ciudad o usá GPS. Ej: Melincué, Cañada de Gómez, Rosario.</p>
+<label>Ciudad / barrio *<input id="cambiarUbicInput" placeholder="Ej: Melincué, Santa Fe, Argentina" list="ciudades"></label>
+<button class="ghost" style="margin-top:10px" onclick="usarGPS('cambiarUbicInput')">📍 Usar mi ubicación actual (GPS)</button>
+<button class="grad" style="margin-top:10px" onclick="guardarUbicacionNueva()">Guardar ubicación</button>
+<button class="ghost" style="margin-top:10px" onclick="document.getElementById('ubicModal').classList.add('hidden')">Cancelar</button>
+</div>
 <div class="top"><div class="logo"><img src="logo.png" alt="AA Anti-Algoritmo"> Anti-Algoritmo<span>.</span></div><button class="pill" onclick="cambiarUbicacion()">📍 Cambiar ubicación</button><button class="pill" onclick="salir()" style="background:#ff3d81;border-color:#ff3d81">🚪 Salir</button></div>
 
 <!-- 18+ -->
@@ -66,7 +73,7 @@ input.err,select.err,textarea.err{border:2px solid #ef4444} .error{color:#dc2626
 <label>Contraseña *<input id="password" type="password" placeholder="Mínimo 6 caracteres, guardala bien"></label>
 <p class="small">¿Primera vez? Apretá "Crear cuenta". ¿Ya tenés cuenta? Apretá "Entrar". ¿La olvidaste? Apretá "Olvidé mi contraseña" y te llega un mail para cambiarla.</p>
 <label>¿Dónde estás? Ciudad / barrio *<input id="miUbicacion" placeholder="Ej: Cañada de Gómez, Melincué, Rosario…" list="ciudades"></label>
-<datalist id="ciudades"><option value="Cañada de Gómez, Santa Fe, Argentina"></option><option value="Melincué, Santa Fe, Argentina"></option><option value="Rosario, Santa Fe, Argentina"></option><option value="Santa Fe, Santa Fe, Argentina"></option><option value="Buenos Aires, Argentina"></option><option value="Córdoba, Córdoba, Argentina"></option></datalist>
+<datalist id="ciudades"><option value="Cañada de Gómez, Santa Fe, Argentina"></option><option value="Melincué, Santa Fe, Argentina"></option><option value="Rosario, Santa Fe, Argentina"></option><option value="Santa Fe, Santa Fe, Argentina"></option><option value="Buenos Aires, Argentina"></option><option value="Córdoba, Córdoba, Argentina"></option><option value="Casilda, Santa Fe, Argentina"></option><option value="Armstrong, Santa Fe, Argentina"></option><option value="Las Parejas, Santa Fe, Argentina"></option><option value="Tortugas, Santa Fe, Argentina"></option><option value="Correa, Santa Fe, Argentina"></option><option value="Carcarañá, Santa Fe, Argentina"></option><option value="San Jorge, Santa Fe, Argentina"></option><option value="Firmat, Santa Fe, Argentina"></option><option value="Venado Tuerto, Santa Fe, Argentina"></option><option value="Rafaela, Santa Fe, Argentina"></option><option value="San Lorenzo, Santa Fe, Argentina"></option><option value="Villa Gobernador Gálvez, Santa Fe, Argentina"></option><option value="Pérez, Santa Fe, Argentina"></option><option value="Funes, Santa Fe, Argentina"></option><option value="Roldán, Santa Fe, Argentina"></option><option value="Totoras, Santa Fe, Argentina"></option><option value="Las Rosas, Santa Fe, Argentina"></option><option value="Marcos Juárez, Córdoba, Argentina"></option><option value="Bell Ville, Córdoba, Argentina"></option><option value="Villa María, Córdoba, Argentina"></option><option value="San Nicolás, Buenos Aires, Argentina"></option></datalist>
 <button class="ghost" style="margin-top:12px" onclick="usarGPS('miUbicacion')">📍 Usar mi ubicación actual</button>
 <div id="errIngreso" class="error"></div>
 <label style="display:flex;gap:10px;align-items:start"><input type="checkbox" id="fijo" style="width:20px"> Entiendo que mi apodo y email quedan fijos por seguridad.</label>
@@ -83,7 +90,7 @@ input.err,select.err,textarea.err{border:2px solid #ef4444} .error{color:#dc2626
 <p>Planes espontáneos cerca tuyo, con gente real. Sin likes, sin seguidores, sin algoritmo.</p>
 <div class="pink">🚫 No es una app de citas. Solo planes sanos, en lugares públicos, con varias personas.</div>
 <div style="margin-top:14px"><b>Mi ubicación:</b> <span id="miUbicacionTxt"></span> · <b>Apodo:</b> <span id="apodoTxt"></span> <span class="lock">🔒 fijo</span></div>
-<button class="grad" style="margin-top:14px" onclick="abrirCrear()">+ Crear un plan</button><button class="ghost" style="margin-top:10px" onclick="salir()">🚪 Salir de la app</button>
+<button class="grad" style="margin-top:14px" onclick="abrirCrear()">+ Crear un plan</button>
 </div>
 
 <div class="card">
@@ -166,9 +173,51 @@ async function olvidar(){
 
 function mostrarApp(){ document.getElementById('ingreso').classList.add('hidden'); document.getElementById('app').classList.remove('hidden');
   document.getElementById('miUbicacionTxt').textContent=yo.ubicacion; document.getElementById('apodoTxt').textContent=yo.apodo; document.getElementById('creadorTxt').textContent=yo.apodo; cargar(); }
-function cambiarUbicacion(){ const n=prompt('¿Dónde estás ahora? Ciudad / barrio', yo?yo.ubicacion:''); if(!n) return; yo.ubicacion=n.trim(); localStorage.setItem('aa_yo',JSON.stringify(yo)); document.getElementById('miUbicacionTxt').textContent=yo.ubicacion; document.getElementById('ciudadPlan').value=yo.ubicacion; cargar(); }
-function usarGPS(campo){ if(!navigator.geolocation){ alert('Este celular no permite GPS acá. Escribí la ciudad a mano.'); return; }
-  navigator.geolocation.getCurrentPosition(()=>{ document.getElementById(campo).value = campo==='miUbicacion' ? (yo?yo.ubicacion:'Cañada de Gómez') : (yo?yo.ubicacion:''); alert('GPS activado. Elegí o escribí la ciudad que corresponde a esa ubicación.'); },()=>alert('No se pudo usar el GPS. Escribí la ciudad a mano.'),{timeout:5000}); }
+async function salir(){ try{ const c=getSupa(); if(c) await c.auth.signOut(); }catch(e){} localStorage.removeItem('aa_yo'); yo=null; document.getElementById('app').classList.add('hidden'); document.getElementById('ingreso').classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'}); alert('Saliste.'); }
+function cambiarUbicacion(){
+  document.getElementById('ubicModal').classList.remove('hidden');
+  const inp=document.getElementById('cambiarUbicInput');
+  inp.value = yo?yo.ubicacion:''; inp.focus();
+}
+function guardarUbicacionNueva(){
+  const n=document.getElementById('cambiarUbicInput').value.trim();
+  if(!n){ alert('Escribí tu ciudad, por ejemplo: Melincué, Santa Fe, Argentina'); return; }
+  if(!yo) yo={apodo:'',email:''};
+  yo.ubicacion=n; localStorage.setItem('aa_yo',JSON.stringify(yo));
+  const t=document.getElementById('miUbicacionTxt'); if(t) t.textContent=n;
+  const cp=document.getElementById('ciudadPlan'); if(cp) cp.value=n;
+  const mi=document.getElementById('miUbicacion'); if(mi) mi.value=n;
+  document.getElementById('ubicModal').classList.add('hidden'); cargar();
+}
+async function usarGPS(campo){
+  const input=document.getElementById(campo);
+  if(!input){ alert('No encontré el casillero de ubicación.'); return; }
+  input.placeholder='Buscando tu ubicación...';
+  // 1) Intentar GPS real
+  try{
+    const pos = await new Promise((res,rej)=>{
+      if(!navigator.geolocation) return rej(new Error('sin GPS'));
+      navigator.geolocation.getCurrentPosition(res, rej, {timeout:7000, maximumAge:60000});
+    });
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+pos.coords.latitude+'&lon='+pos.coords.longitude+'&zoom=10&addressdetails=1');
+      const d=await r.json(); const a=d.address||{};
+      const ciudad=a.city||a.town||a.village||a.municipality||a.county||'';
+      if(ciudad){ input.value=ciudad+', '+(a.state||'Santa Fe')+', '+(a.country||'Argentina'); input.placeholder=''; input.dispatchEvent(new Event('input')); return; }
+    }catch(e){}
+  }catch(e){}
+  // 2) Plan B por internet (IP) - funciona aunque Safari bloquee el GPS
+  try{
+    const r=await fetch('https://ipapi.co/json/');
+    const d=await r.json();
+    if(d && d.city){ input.value=d.city+', '+(d.region||'Santa Fe')+', '+(d.country_name||'Argentina'); input.placeholder=''; input.dispatchEvent(new Event('input')); return; }
+  }catch(e){}
+  // 3) Si todo falla, no dejar el casillero vacío
+  input.placeholder='';
+  alert('No pude detectar la ubicación sola. Escribila a mano, por ejemplo: Melincué, Santa Fe, Argentina');
+  input.focus();
+}
+
 async function cargar(){
   try{ const r=await fetch('/api/plans'); if(!r.ok) throw new Error('HTTP '+r.status); const d=await r.json(); planes=Array.isArray(d)?d:[]; ocultarError('errLista'); }
   catch(err){ planes=[]; mostrarError('errLista','No se pudo cargar desde Supabase / api/plans.js. Revisá que el archivo exista en api/plans.js y que en Vercel estén SUPABASE_URL y SUPABASE_ANON_KEY. Error: '+err.message); }
@@ -201,19 +250,6 @@ async function publicar(){
   catch(err){ mostrarError('errCrear','No se pudo guardar: '+err.message+' Revisá que api/plans.js esté al lado de index.html y que Vercel tenga SUPABASE_URL y SUPABASE_ANON_KEY.'); }
   btn.textContent='Publicar plan'; btn.disabled=false;
 }
-
-async function salir(){
-  try{ const c=getSupa(); if(c) await c.auth.signOut(); }catch(e){}
-  localStorage.removeItem('aa_yo');
-  yo=null;
-  document.getElementById('app').classList.add('hidden');
-  document.getElementById('ingreso').classList.remove('hidden');
-  document.getElementById('gate').classList.add('hidden');
-  const p=document.getElementById('password'); if(p) p.value='';
-  window.scrollTo({top:0,behavior:'smooth'});
-  alert('Saliste. Para entrar de nuevo poné tu email y contraseña.');
-}
-
 function sumarse(id){ alert('Te sumaste al grupo. En la versión completa acá se abre el chat grupal del plan.'); }
 if(yo){ pasarGate(); mostrarApp(); }
 </script>
