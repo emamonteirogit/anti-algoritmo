@@ -22,12 +22,12 @@
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Anti-Algoritmo · Planes espontáneos</title>
+<title>Anti-Algoritmo · Planes espontáneos</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#070f2b;color:#0b1220}
 a{color:#007a6e} .wrap{max-width:720px;margin:0 auto;padding:16px 16px 90px}
 .top{display:flex;align-items:center;justify-content:space-between;color:#fff;padding:8px 2px 14px}
-.logo{font-weight:900;font-size:28px;letter-spacing:.5px}.logo span{color:#ff3d81}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:22px;letter-spacing:.5px}.logo img{width:48px;height:48px;border-radius:14px;object-fit:cover;background:#070f2b}.logo span{color:#ff3d81} .hero-logo{width:84px;height:84px;border-radius:20px;object-fit:cover;display:block;margin-bottom:10px}
 .pill{background:#ffffff1a;color:#fff;border:1px solid #ffffff33;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800}
 .hero{background:#fff;border-radius:24px;padding:22px}.hero h1{font-size:32px;line-height:1.05;margin:8px 0}.hero p{color:#475569}
 .grad{background:linear-gradient(90deg,#ff6b35,#ff3d81,#00c9b7);color:#fff;border:0;border-radius:999px;padding:14px 18px;font-weight:900;width:100%;font-size:16px;cursor:pointer}
@@ -46,7 +46,7 @@ input.err,select.err,textarea.err{border:2px solid #ef4444} .error{color:#dc2626
 </head>
 <body>
 <div class="wrap">
-<div class="top"><div class="logo">AA<span>.</span> Anti-Algoritmo</div><button class="pill" onclick="cambiarUbicacion()">📍 Cambiar ubicación</button></div>
+<div class="top"><div class="logo"><img src="logo.png" alt="AA Anti-Algoritmo"> Anti-Algoritmo<span>.</span></div><button class="pill" onclick="cambiarUbicacion()">📍 Cambiar ubicación</button></div>
 
 <!-- 18+ -->
 <div id="gate" class="card">
@@ -62,18 +62,22 @@ input.err,select.err,textarea.err{border:2px solid #ef4444} .error{color:#dc2626
 <p><b>Sin cuenta ni contraseña.</b> Entrás con apodo + email, queda fijo en esta sesión.</p>
 <label>Apodo *<input id="apodo" placeholder="Ej: Ema"></label>
 <label>Email *<input id="email" type="email" placeholder="tu@email.com"></label>
+<label>Contraseña *<input id="password" type="password" placeholder="Mínimo 6 caracteres, guardala bien"></label>
+<p class="small">¿Primera vez? Apretá "Crear cuenta". ¿Ya tenés cuenta? Apretá "Entrar". ¿La olvidaste? Apretá "Olvidé mi contraseña" y te llega un mail para cambiarla.</p>
 <label>¿Dónde estás? Ciudad / barrio *<input id="miUbicacion" placeholder="Ej: Cañada de Gómez, Melincué, Rosario…" list="ciudades"></label>
 <datalist id="ciudades"><option value="Cañada de Gómez, Santa Fe, Argentina"></option><option value="Melincué, Santa Fe, Argentina"></option><option value="Rosario, Santa Fe, Argentina"></option><option value="Santa Fe, Santa Fe, Argentina"></option><option value="Buenos Aires, Argentina"></option><option value="Córdoba, Córdoba, Argentina"></option></datalist>
 <button class="ghost" style="margin-top:12px" onclick="usarGPS('miUbicacion')">📍 Usar mi ubicación actual</button>
 <div id="errIngreso" class="error"></div>
 <label style="display:flex;gap:10px;align-items:start"><input type="checkbox" id="fijo" style="width:20px"> Entiendo que mi apodo y email quedan fijos por seguridad.</label>
-<button class="grad" style="margin-top:14px" onclick="entrar()">Entrar a ver planes</button>
+<button class="grad" style="margin-top:14px" onclick="entrar('login')">Entrar a ver planes</button>
+<button class="ghost" style="margin-top:10px" onclick="entrar('registro')">Crear cuenta con esta contraseña</button>
+<button class="ghost" style="margin-top:10px" onclick="olvidar()">Olvidé mi contraseña</button>
 </div>
 
 <!-- APP -->
 <div id="app" class="hidden">
 <div class="hero">
-<div class="small">MENOS SCROLL. MÁS MUNDO REAL.</div>
+<img src="logo.png" alt="AA Anti-Algoritmo" class="hero-logo"><div class="small">MENOS SCROLL. MÁS MUNDO REAL.</div>
 <h1>Menos scroll.<br>Más mundo real.</h1>
 <p>Planes espontáneos cerca tuyo, con gente real. Sin likes, sin seguidores, sin algoritmo.</p>
 <div class="pink">🚫 No es una app de citas. Solo planes sanos, en lugares públicos, con varias personas.</div>
@@ -119,12 +123,46 @@ function mostrarError(id,msg){ const e=document.getElementById(id); e.style.disp
 function ocultarError(id){ const e=document.getElementById(id); e.style.display='none'; }
 function pasarGate(){ document.getElementById('gate').classList.add('hidden'); document.getElementById('ingreso').classList.remove('hidden');
   if(yo){ apodo.value=yo.apodo; email.value=yo.email; miUbicacion.value=yo.ubicacion; } }
-function entrar(){
-  const a=apodo.value.trim(), e=email.value.trim(), u=miUbicacion.value.trim();
-  if(!a||!e||!u||!fijo.checked){ mostrarError('errIngreso','Falta completar: ' + (!a?'apodo ': '') + (!e?'email ': '') + (!u?'ubicación ': '') + (!fijo.checked?'tilt de fijo':'')); return; }
-  if(!e.includes('@')){ mostrarError('errIngreso','Falta completar: email válido'); return; }
-  yo={apodo:a,email:e,ubicacion:u}; localStorage.setItem('aa_yo',JSON.stringify(yo)); mostrarApp();
+const SUPABASE_URL_JS = "https://igpthncxfiphhufwlleq.supabase.co";
+let supa = null;
+function getSupa(){
+  if(!supa){
+    // La clave publishable es pública, va en el frente. NO pongas nunca la Secret acá.
+    const k = window.SUPABASE_PUBLISHABLE_KEY || localStorage.getItem('aa_pubkey') || "";
+    if(!k){ mostrarError('errIngreso','Falta la clave Publishable en el frente. Poné window.SUPABASE_PUBLISHABLE_KEY en el index o guardala una vez.'); return null; }
+    supa = window.supabase.createClient(SUPABASE_URL_JS, k);
+  }
+  return supa;
 }
+async function entrar(modo){
+  const a=apodo.value.trim(), e=email.value.trim(), u=miUbicacion.value.trim(), p=password.value;
+  if(!a||!e||!u||!fijo.checked||!p){ mostrarError('errIngreso','Falta completar: ' + (!a?'apodo ': '') + (!e?'email ': '') + (!u?'ubicación ': '') + (!p?'contraseña ': '') + (!fijo.checked?'tilde de fijo':'')); return; }
+  if(!e.includes('@')){ mostrarError('errIngreso','Falta completar: email válido'); return; }
+  if(p.length<6){ mostrarError('errIngreso','La contraseña tiene que tener mínimo 6 caracteres.'); return; }
+  const client = getSupa(); if(!client) return;
+  try{
+    let res;
+    if(modo==='registro'){
+      res = await client.auth.signUp({ email:e, password:p, options:{ data:{ nickname:a } } });
+    } else {
+      res = await client.auth.signInWithPassword({ email:e, password:p });
+    }
+    if(res.error) throw res.error;
+    if(modo==='registro' && res.data && !res.data.session){
+      mostrarError('errIngreso','Cuenta creada. Revisá tu email para confirmarla y después apretá Entrar con la misma contraseña.'); return;
+    }
+    yo={apodo:a,email:e,ubicacion:u}; localStorage.setItem('aa_yo',JSON.stringify(yo)); mostrarApp();
+  }catch(err){ mostrarError('errIngreso','No se pudo entrar: '+(err.message||err)); }
+}
+async function olvidar(){
+  const e=email.value.trim(); if(!e.includes('@')){ mostrarError('errIngreso','Escribí tu email arriba para recuperar la contraseña.'); return; }
+  const client=getSupa(); if(!client) return;
+  const res = await client.auth.resetPasswordForEmail(e, { redirectTo: window.location.origin });
+  if(res.error) mostrarError('errIngreso','No se pudo enviar: '+res.error.message);
+  else mostrarError('errIngreso','Listo. Te mandamos un mail a '+e+' para cambiar la contraseña. Revisá spam si no llega.');
+  document.getElementById('errIngreso').style.display='block';
+}
+
 function mostrarApp(){ document.getElementById('ingreso').classList.add('hidden'); document.getElementById('app').classList.remove('hidden');
   document.getElementById('miUbicacionTxt').textContent=yo.ubicacion; document.getElementById('apodoTxt').textContent=yo.apodo; document.getElementById('creadorTxt').textContent=yo.apodo; cargar(); }
 function cambiarUbicacion(){ const n=prompt('¿Dónde estás ahora? Ciudad / barrio', yo?yo.ubicacion:''); if(!n) return; yo.ubicacion=n.trim(); localStorage.setItem('aa_yo',JSON.stringify(yo)); document.getElementById('miUbicacionTxt').textContent=yo.ubicacion; document.getElementById('ciudadPlan').value=yo.ubicacion; cargar(); }
