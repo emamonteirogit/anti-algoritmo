@@ -25,9 +25,10 @@ button:disabled,input:disabled{opacity:.45;cursor:default}
 <div class="hero"><div class="muted"><b>MENOS SCROLL. MÁS MUNDO REAL.</b></div>
 <h1>Menos scroll.<br>Más mundo real.</h1>
 <p class="muted">Planes espontáneos con gente real. Sin likes, sin seguidores, sin algoritmo. Mayores de 18.</p>
-<p class="pink">🚫 No es una app de citas. Solo planes sanos, en lugares públicos, con varias personas.</p>
+<p class="pink">🚫 No es una app de citas ni de encuentros amorosos. Solo planes sanos, en lugares públicos, con varias personas.</p>
 <div class="row"><button class="p" id="new">+ Crear un plan</button><button id="safe">Cómo te cuidamos</button></div></div>
 <input id="q" type="search" placeholder="Buscar: correr, truco, café…" aria-label="Buscar plan">
+<p class="tag" id="where"></p>
 <div class="chips" id="chips"></div>
 <div id="list"></div>
 <p class="err" id="err"></p>
@@ -42,21 +43,23 @@ button:disabled,input:disabled{opacity:.45;cursor:default}
 const db=window.supabase.createClient('https://igpthncxfiphhufwlleq.supabase.co','sb_publishable_Z9RbPeIMiikK86wkxBKdIA_kZ30y5D0');
 const $=s=>document.querySelector(s),dlg=$('#dlg');
 const CATS=['Todos','Deporte','Café / Mate','Aire libre','Juegos','Estudio','Noche','Cultura'];
+let loc=null;try{loc=JSON.parse(localStorage.getItem('aa_loc'))}catch{}
 let nick=null,signed=false,plans=[],cat='Todos',timer=null,view=0;
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(k=>k!=null&&k!==false));return n};
 const btn=(text,fn,p)=>el('button',{type:'button',textContent:text,className:p?'p':'',onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await fn()}catch(x){alert(x.message||'No se pudo completar. Probá de nuevo.')}finally{b.disabled=false}}});
 const rpc=async(f,a)=>{const{data,error}=await db.rpc(f,a);if(error)throw new Error(error.message);return data};
 const when=t=>new Date(t).toLocaleString('es-AR',{weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false});
 const stop=()=>{view++;clearTimeout(timer)};
-function open(...kids){stop();dlg.replaceChildren(...kids,el('p',{},btn('Cerrar',()=>dlg.close())));if(!dlg.open)dlg.showModal()}
+function open(...kids){stop();dlg.replaceChildren(...kids.filter(Boolean),el('p',{},btn('Cerrar',()=>dlg.close())));if(!dlg.open)dlg.showModal()}
 dlg.addEventListener('close',()=>{stop();load()});
 
 async function load(){
- try{plans=await rpc('aa_list');$('#err').textContent=''}catch(x){$('#err').textContent='No se pudieron cargar los planes. Revisá tu conexión.'}
+ try{plans=loc?await rpc('aa_list',{p_lat:loc.lat,p_lng:loc.lng,p_km:loc.km}):[];$('#err').textContent=''}catch(x){$('#err').textContent='No se pudieron cargar los planes. Revisá tu conexión.'}
  render();
 }
 function render(){
- $('#who').textContent=signed?(nick||'Completar perfil')+(nick?' · Salir':''):'Entrar';
+ $('#where').replaceChildren(loc?`📍 ${loc.name} · hasta ${loc.km} km `:'📍 Elegí dónde estás ',btn(loc?'Cambiar':'Elegir',()=>place()));
+ $('#who').textContent=signed?(nick||'Completar perfil')+(nick?' · Perfil':''):'Entrar';
  $('#chips').replaceChildren(...CATS.map(c=>btn(c,()=>{cat=c;render()},c===cat)));
  const q=$('#q').value.trim().toLowerCase();
  const items=plans.filter(p=>(cat==='Todos'||p.category===cat)&&(p.title+' '+p.zone).toLowerCase().includes(q)).map(p=>({...p,locked:Date.parse(p.starts_at)<=Date.now()}));
@@ -67,27 +70,84 @@ function render(){
    btn('Reportar',()=>need(()=>report(p.id,null)))));
  const live=items.filter(p=>!p.locked),done=items.filter(p=>p.locked);
  $('#list').replaceChildren(el('h3',{className:'sec',textContent:'🟢 Activos'}),...live.map(draw));
- if(!live.length)$('#list').append(el('div',{className:'card'},el('h2',{textContent:'Todavía no hay planes acá'}),el('p',{textContent:'Probá otra búsqueda o armá el primero.'}),btn('Crear un plan',()=>need(create),true)));
+ if(!live.length)$('#list').append(el('div',{className:'card'},el('h2',{textContent:loc?'Todavía no hay planes cerca':'¿Dónde estás?'}),el('p',{textContent:loc?'Ampliá la distancia o armá el primero.':'Elegí tu ciudad para ver los planes cercanos.'}),loc?btn('Crear un plan',()=>need(create),true):btn('Elegir ciudad',()=>place(),true)));
  if(done.length)$('#list').append(el('h3',{className:'sec',textContent:'⚪ Terminados'}),...done.map(draw));
 }
 
+function setLoc(name,lat,lng,km){
+ loc={name,lat:Math.round(lat*100)/100,lng:Math.round(lng*100)/100,km};
+ try{localStorage.setItem('aa_loc',JSON.stringify(loc))}catch{}
+}
+const shortName=r=>{const a=r.address||{},c=a.city||a.town||a.village||a.municipality||r.name||'Tu zona';return (a.state?c+', '+a.state:c).slice(0,45)};
+const geo=async url=>{const r=await fetch('https://nominatim.openstreetmap.org/'+url+'&format=json&addressdetails=1&accept-language=es');if(!r.ok)throw new Error('No se pudo buscar la ciudad. Probá de nuevo.');return r.json()};
+function place(next){
+ const city=el('input',{placeholder:'Ej: Cañada de Gómez'}),km=el('select',{},...[10,30,60,100].map(n=>el('option',{value:n,textContent:n+' km'}))),found=el('div',{className:'row'}),err=el('div',{className:'err'});
+ km.value=loc?loc.km:30;
+ const pick=(name,lat,lng)=>{setLoc(name,lat,lng,Number(km.value));dlg.close();if(next)next()};
+ open(el('h2',{textContent:'¿Dónde estás?'}),el('label',{},'Ciudad o pueblo',city),el('label',{},'Ver planes hasta',km),
+  el('div',{className:'row'},
+   btn('Buscar',async()=>{if(city.value.trim().length<3)return err.textContent='Escribí tu ciudad.';
+    const list=await geo('search?countrycodes=ar&limit=5&q='+encodeURIComponent(city.value.trim()));
+    err.textContent=list.length?'Tocá la tuya:':'No la encontramos. Probá con otro nombre.';
+    found.replaceChildren(...list.map(r=>btn(r.display_name.split(',').slice(0,3).join(','),()=>pick(shortName(r),Number(r.lat),Number(r.lon)))))},true),
+   btn('Usar mi GPS',async()=>{const pos=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,()=>no(new Error('No pudimos usar el GPS. Escribí tu ciudad.')),{timeout:8000}):no(new Error('Escribí tu ciudad.')));
+    const{latitude:a,longitude:o}=pos.coords;let name='Tu ubicación';try{name=shortName(await geo(`reverse?zoom=10&lat=${a.toFixed(2)}&lon=${o.toFixed(2)}`))}catch{}pick(name,a,o)}),
+   loc&&btn('Guardar distancia',()=>pick(loc.name,loc.lat,loc.lng))),
+  err,found,el('p',{className:'muted',textContent:'Búsqueda de ciudades: © OpenStreetMap'}));
+}
 function need(next){
  if(nick)return next();
  return signed?profile(next):login();
 }
 function login(){
- const mail=el('input',{type:'email',autocomplete:'email'}),err=el('div',{className:'err'});
- open(el('h2',{textContent:'Entrar sin contraseña'}),el('label',{},'Email (no se muestra a nadie)',mail),err,
-  btn('Enviarme el link',async()=>{
-   if(!mail.value||!mail.checkValidity())return err.textContent='Revisá el email.';
-   const{error}=await db.auth.signInWithOtp({email:mail.value.trim(),options:{emailRedirectTo:location.origin}});
-   if(error)return err.textContent='No se pudo enviar. Esperá un minuto y probá de nuevo.';
-   open(el('h2',{textContent:'Revisá tu email'}),el('p',{textContent:'Tocá el link que te mandamos para entrar. Mirá también en spam.'}))},true));
+ const mail=el('input',{type:'email',autocomplete:'email'}),pass=el('input',{type:'password',autocomplete:'current-password'}),err=el('div',{className:'err'});
+ const okMail=()=>mail.value&&mail.checkValidity();
+ const info=(t,p)=>open(el('h2',{textContent:t}),el('p',{textContent:p}));
+ open(el('h2',{textContent:'Entrar'}),el('p',{className:'pink',textContent:'No es una app de citas ni de encuentros amorosos. Es para compartir actividades en grupo.'}),el('label',{},'Email (no se muestra a nadie)',mail),el('label',{},'Contraseña (mínimo 8)',pass),err,
+  el('div',{className:'row'},
+   btn('Entrar',async()=>{
+    if(!okMail()||!pass.value)return err.textContent='Completá email y contraseña.';
+    const{error}=await db.auth.signInWithPassword({email:mail.value.trim(),password:pass.value});
+    if(error)return err.textContent='No pudimos entrar. Revisá los datos y que hayas confirmado tu email.';
+    dlg.close()},true),
+   btn('Crear cuenta',async()=>{
+    if(!okMail())return err.textContent='Revisá el email.';
+    if(pass.value.length<8)return err.textContent='La contraseña necesita al menos 8 caracteres.';
+    const{data,error}=await db.auth.signUp({email:mail.value.trim(),password:pass.value,options:{emailRedirectTo:location.origin}});
+    if(error)return err.textContent='No se pudo crear la cuenta. Probá más tarde u otra contraseña.';
+    if(data.session)return dlg.close();
+    info('Confirmá tu email','Te mandamos un link. Es una sola vez: después entrás con email y contraseña. Si ya tenías cuenta, usá Entrar u Olvidé mi contraseña.')}),
+   btn('Olvidé mi contraseña',async()=>{
+    if(!okMail())return err.textContent='Escribí tu email arriba.';
+    const{error}=await db.auth.resetPasswordForEmail(mail.value.trim(),{redirectTo:location.origin});
+    if(error)return err.textContent='No se pudo enviar. Esperá un minuto.';
+    info('Revisá tu email','Si hay una cuenta con ese email, te llega un link para cambiar la contraseña.')})));
+}
+function newPassword(){
+ const pass=el('input',{type:'password',autocomplete:'new-password'}),err=el('div',{className:'err'});
+ open(el('h2',{textContent:'Elegí tu nueva contraseña'}),el('label',{},'Contraseña (mínimo 8)',pass),err,
+  btn('Guardar',async()=>{
+   if(pass.value.length<8)return err.textContent='Necesita al menos 8 caracteres.';
+   const{error}=await db.auth.updateUser({password:pass.value});
+   if(error)return err.textContent='No se pudo guardar. Probá con otra.';
+   dlg.close()},true));
+}
+async function showProfile(who,back){
+ const p=await rpc('aa_profile',{p_nick:who}),own=who===nick;
+ const stat=(n,t)=>el('div',{className:'msg'},el('b',{textContent:n+' '}),t);
+ open(el('h2',{textContent:own?'Mi perfil: '+p.nick:p.nick}),el('p',{className:'muted',textContent:'En Anti-Algoritmo desde '+new Date(p.since).toLocaleDateString('es-AR')}),
+  stat(p.joined,'planes a los que se unió'),stat(p.attended,'asistencias confirmadas'),stat(p.missed,'faltas'),stat(p.created,'planes que organizó'),
+  own&&el('h2',{textContent:'Mis planes'}),
+  ...(own?p.history.map(h=>el('div',{className:'msg'},el('b',{textContent:h.title+' '}),
+    `${new Date(h.starts_at).toLocaleDateString('es-AR')} · ${h.host?'organizaste':h.attended===true?'asististe':h.attended===false?'faltaste':'sin confirmar'}`,
+    btn('Ver',()=>chat(h.id)))):[]),
+  own&&el('p',{},btn('Cerrar sesión',async()=>{await db.auth.signOut();dlg.close()})),
+  back&&btn('Volver al chat',()=>chat(back)));
 }
 function profile(next){
  const n=el('input',{maxLength:20}),born=el('input',{type:'date'}),ok=el('input',{type:'checkbox'}),err=el('div',{className:'err'});
  open(el('h2',{textContent:'Completá tu perfil'}),el('label',{},'Apodo (queda fijo)',n),el('label',{},'Fecha de nacimiento',born),
-  el('label',{},ok,' Acepto: respeto, sin insinuaciones, encuentros solo en lugares públicos.'),err,
+  el('label',{},ok,' Entiendo que no es una app de citas. Acepto: respeto, sin insinuaciones y solo lugares públicos.'),err,
   btn('Guardar',async()=>{
    if(!ok.checked)return err.textContent='Tenés que aceptar las reglas.';
    if(!born.value)return err.textContent='Falta la fecha de nacimiento.';
@@ -114,6 +174,9 @@ async function chat(id){
   const key=JSON.stringify(c);if(key===last)return;last=key;
   head.replaceChildren(el('h2',{textContent:c.title}),el('p',{textContent:`${when(c.starts_at)} · Punto de encuentro: ${c.point} (${c.zone})`}),
    el('div',{className:'muted who'},'Integrantes: ',...c.members.map(m=>el('span',{},m,
+    btn('Perfil',()=>showProfile(m,id)),
+    c.host&&c.locked&&m!==nick&&btn(c.attendance[m]===true?'✓ Vino':'Vino',async()=>{await rpc('aa_attend',{p_plan:id,p_nick:m,p_came:true});await refresh()}),
+    c.host&&c.locked&&m!==nick&&btn(c.attendance[m]===false?'✓ No vino':'No vino',async()=>{await rpc('aa_attend',{p_plan:id,p_nick:m,p_came:false});await refresh()}),
     m!==nick&&btn('Bloquear',async()=>{if(confirm('¿Bloquear a '+m+'? No vas a ver sus mensajes ni sus planes.')){await rpc('aa_block',{p_nick:m});await refresh()}}),
     m!==nick&&btn('Reportar',()=>report(id,m)),
     c.host&&!c.locked&&m!==nick&&btn('Sacar',async()=>{if(confirm('¿Sacar a '+m+' del plan?')){await rpc('aa_kick',{p_plan:id,p_nick:m});await refresh()}})))));
@@ -127,32 +190,34 @@ async function chat(id){
 }
 
 function report(plan,who){
- const why=el('select',{},...['Acoso o insinuaciones','Parece menor de edad','Estafa o venta','Lugar no seguro','Otro'].map(t=>el('option',{textContent:t})));
+ const why=el('select',{},...['Acoso o insinuaciones','La usa para buscar citas','Parece menor de edad','Estafa o venta','Lugar no seguro','Otro'].map(t=>el('option',{textContent:t})));
  open(el('h2',{textContent:who?'Reportar a '+who:'Reportar este plan'}),el('label',{},'Motivo',why),
   btn('Enviar reporte',async()=>{await rpc('aa_report',{p_plan:plan,p_nick:who,p_reason:why.value});open(el('h2',{textContent:'Reporte enviado'}),el('p',{textContent:'Gracias. Vamos a revisarlo.'}))},true));
 }
 
 function create(){
+ if(!loc)return place(create);
  const title=el('input',{maxLength:60}),c=el('select',{},...CATS.slice(1).map(t=>el('option',{textContent:t}))),zone=el('input',{maxLength:60}),point=el('input',{maxLength:80}),desc=el('textarea',{rows:2,maxLength:200}),
   day=el('select',{},el('option',{value:0,textContent:'Hoy'}),el('option',{value:1,textContent:'Mañana'})),time=el('input',{type:'time'}),max=el('input',{type:'number',min:3,max:20,value:6}),pub=el('input',{type:'checkbox'}),err=el('div',{className:'err'});
- open(el('h2',{textContent:'Crear un plan'}),el('label',{},'¿Qué van a hacer?',title),el('label',{},'Categoría',c),el('label',{},'Ciudad / barrio',zone),el('label',{},'Punto exacto (solo quienes se unan)',point),el('label',{},'Día',day),el('label',{},'Hora',time),el('label',{},'Cupos (3 a 20)',max),el('label',{},'Descripción (opcional)',desc),el('label',{},pub,' Es un lugar público'),err,
+ open(el('h2',{textContent:'Crear un plan'}),el('label',{},'¿Qué van a hacer?',title),el('label',{},'Categoría',c),el('p',{className:'muted',textContent:'Se publica en '+loc.name+'. Para otra ciudad, cambiá tu ubicación.'}),el('label',{},'Barrio o zona (opcional)',zone),el('label',{},'Punto exacto (solo quienes se unan)',point),el('label',{},'Día',day),el('label',{},'Hora',time),el('label',{},'Cupos (3 a 20)',max),el('label',{},'Descripción (opcional)',desc),el('label',{},pub,' Es un lugar público'),err,
   btn('Publicar',async()=>{
    if(!time.value)return err.textContent='Falta la hora.';
    if(!pub.checked)return err.textContent='Solo se permiten lugares públicos.';
    const d=new Date();d.setDate(d.getDate()+Number(day.value));const[h,m]=time.value.split(':');d.setHours(h,m,0,0);
-   try{await rpc('aa_create',{p_title:title.value,p_category:c.value,p_zone:zone.value,p_point:point.value,p_desc:desc.value,p_starts:d.toISOString(),p_max:Number(max.value)})}catch(x){return err.textContent=x.message}
+   try{await rpc('aa_create',{p_title:title.value,p_category:c.value,p_zone:[zone.value.trim(),loc.name].filter(Boolean).join(' · ').slice(0,60),p_point:point.value,p_desc:desc.value,p_starts:d.toISOString(),p_max:Number(max.value),p_lat:loc.lat,p_lng:loc.lng})}catch(x){return err.textContent=x.message}
    cat='Todos';dlg.close()},true));
 }
 
 $('#new').onclick=()=>need(create);
 $('#q').oninput=render;
-$('#who').onclick=async()=>{if(!signed)return login();if(!nick)return profile();await db.auth.signOut()};
-$('#safe').onclick=()=>open(el('h2',{textContent:'Cómo te cuidamos'}),el('ul',{},...['Solo mayores de 18, con email confirmado.','El punto exacto solo lo ven quienes se unen.','Planes de 3 a 20 personas.','Sin teléfonos ni links en el chat.','Podés reportar, bloquear y salir de un plan.','Quien organiza puede sacar participantes.'].map(t=>el('li',{textContent:t}))));
-db.auth.onAuthStateChange((_e,session)=>setTimeout(async()=>{
+$('#who').onclick=async()=>{if(!signed)return login();if(!nick)return profile();await showProfile(nick)};
+$('#safe').onclick=()=>open(el('h2',{textContent:'Cómo te cuidamos'}),el('ul',{},...['Solo mayores de 18, con email confirmado. No es una app de citas ni de encuentros amorosos.','El punto exacto solo lo ven quienes se unen.','Planes de 3 a 20 personas.','Sin teléfonos ni links en el chat.','Podés reportar, bloquear y salir de un plan.','Quien organiza puede sacar participantes.'].map(t=>el('li',{textContent:t}))));
+db.auth.onAuthStateChange((ev,session)=>setTimeout(async()=>{
+ if(ev==='PASSWORD_RECOVERY'){signed=true;try{nick=await rpc('aa_me')}catch{}return newPassword()}
  const was=signed;signed=!!session;
  try{nick=signed?await rpc('aa_me'):null}catch{nick=null}
  await load();
- if(signed&&!nick&&!was)profile();
+ if(signed&&!nick&&!was&&ev!=='PASSWORD_RECOVERY')profile();
 },0));
 setInterval(()=>{if(!dlg.open)load()},30000);
 </script>
