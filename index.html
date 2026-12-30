@@ -246,7 +246,7 @@ function menu(){
   ibtn('help','Cómo funciona',()=>section('Cómo funciona',['Elegí tu ciudad y la distancia.','Mirá los planes cercanos o creá uno.','Al unirte ves el punto de encuentro y entrás al chat.','La cuenta regresiva marca cuánto falta. A esa hora el chat se cierra.','Después, quien organizó marca quién asistió.','No es una app de citas ni de encuentros amorosos.'])),
   ibtn('shield','Consejos de seguridad',()=>section('Consejos',['Avisale a alguien de confianza dónde vas y con quién.','Encontrate solo en lugares públicos.','No compartas teléfono, dirección ni plata.','Andá y volvé por tu cuenta.','Si algo te incomoda, andate, bloqueá y reportá.','Ante un peligro, llamá al 911.'])),
   signed?ibtn('logout','Cerrar sesión',async()=>{await db.auth.signOut();dlg.close()}):btn('Entrar',login)),
-  el('p',{className:'muted',textContent:'Versión 9'}));
+  el('p',{className:'muted',textContent:'Versión 10'}));
 }
 function need(next){
  if(nick)return next();
@@ -313,7 +313,9 @@ function profile(next){
   btn('Guardar',async()=>{
    if(!ok.checked)return err.textContent='Tenés que aceptar las reglas.';
    if(!born.value)return err.textContent='Falta la fecha de nacimiento.';
-   try{nick=await rpc('aa_register',{p_nick:n.value,p_birth:born.value})}catch(x){return err.textContent=x.message}
+   try{nick=await rpc('aa_register',{p_nick:n.value,p_birth:born.value})}catch(x){
+    if(/aa_profiles_id_fkey/.test(x.message)){await db.auth.signOut({scope:'local'});nick=null;signed=false;render();return open(el('h2',{textContent:'Esa sesión ya no sirve'}),el('p',{textContent:'La cuenta fue borrada. Creá una nueva o entrá con otra.'}),btn('Entrar',login,true))}
+    return err.textContent=x.message}
    await load();dlg.close();if(next)next()},true));
 }
 
