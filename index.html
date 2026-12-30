@@ -45,6 +45,7 @@ header .bell[hidden]{display:none}
 @keyframes ring{25%{transform:rotate(16deg)}75%{transform:rotate(-16deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style>header{gap:8px}header .logo{font-size:17px;gap:8px}header .logo img{width:40px;height:40px;border-radius:11px}header .logo{min-width:0;flex:1}header .logo img{flex:none}header .logo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header .row{flex:none;gap:6px}.chips{flex-wrap:wrap;overflow:visible}@media(max-width:380px){header,main,footer{padding-left:12px;padding-right:12px}header .logo{font-size:15px;gap:6px}header .logo img{width:32px;height:32px}header .round,header #menu,header .bell{width:36px;height:36px}}@media(max-width:340px){header .logo{font-size:14px;gap:5px}header .logo img{width:28px;height:28px;border-radius:8px}}</style>
 </head>
 <body>
 <style>header{display:flex;justify-content:space-between;align-items:center}.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;color:#fff}.logo img{width:48px;height:48px;border-radius:14px}.logo b{color:var(--pink)}header button{background:var(--pink);border-color:var(--pink);color:#fff;font-size:13px}.tag{font-size:.75rem;color:#a9b1cc}</style>
@@ -105,7 +106,8 @@ function render(){
  $('#where').replaceChildren(loc?`${loc.name} · hasta ${loc.km} km `:'Elegí dónde estás ',btn(loc?'Cambiar':'Elegir',()=>place()));
  const who=$('#who');
  if(nick){who.replaceChildren(icon('user'));who.className='round';who.setAttribute('aria-label',nick+' · Perfil');who.title='Mi perfil'}
- else{who.textContent=signed?'Completar perfil':'Entrar';who.className='';who.removeAttribute('aria-label')}
+ else{if(signed){who.replaceChildren(icon('user'));who.className='round';who.setAttribute('aria-label','Completar perfil');who.title='Completar perfil'}
+  else{who.textContent='Entrar';who.className='';who.removeAttribute('aria-label')}}
  badge();
  $('#where').prepend(icon('pin'));
  $('#chips').replaceChildren(...CATS.map(c=>btn(c,()=>{cat=c;render()},c===cat)));
@@ -115,7 +117,7 @@ function render(){
   el('div',{className:'muted',textContent:`${p.category} · ${p.zone} · ${when(p.starts_at)} · ${p.taken}/${p.max} · organiza ${p.host}`}),
   countdown(p.starts_at),
   p.description&&el('p',{textContent:p.description}),
-  el('p',{className:'row'},p.mine?btn(closed(p.starts_at)?'Ver chat (cerrado)':'Abrir chat',()=>chat(p.id),true):p.locked?el('span',{className:'muted',textContent:'Ya empezó'}):p.taken>=p.max?el('span',{className:'muted',textContent:'Completo'}):btn('Unirme al plan',()=>join(p.id),true),
+  el('p',{className:'row'},p.mine?btn(closed(p.starts_at)?'Ver chat (cerrado)':'Abrir chat',()=>chat(p.id),true):p.locked?el('span',{className:'muted',textContent:'Ya empezó'}):p.taken>=p.max?el('span',{className:'muted',textContent:'Completo'}):btn('Unirme al plan',()=>join(p.code),true),
    !p.locked&&ibtn('share','Compartir',()=>sharePlan(p)),btn('Reportar',()=>need(()=>report(p.id,null)))));
  const live=items.filter(p=>!p.locked),now=items.filter(p=>p.locked&&Date.now()-Date.parse(p.starts_at)<72e5),done=items.filter(p=>p.locked&&!now.includes(p));
  $('#list').replaceChildren(el('h3',{className:'sec',textContent:'Activos'}),...live.map(draw));
@@ -203,7 +205,7 @@ async function openShared(){
   const over=Date.parse(p.starts_at)<=Date.now();
   open(el('h2',{textContent:p.title}),el('p',{className:'muted',textContent:`${p.category} · ${p.zone} · ${when(p.starts_at)} · ${p.taken}/${p.max} · organiza ${p.host}`}),
    countdown(p.starts_at),p.description&&el('p',{textContent:p.description}),
-   el('p',{className:'row'},p.mine?btn('Abrir chat',()=>chat(p.id),true):!over&&p.taken<p.max&&btn('Unirme al plan',()=>join(p.id),true),ibtn('share','Compartir',()=>sharePlan(p))));
+   el('p',{className:'row'},p.mine?btn('Abrir chat',()=>chat(p.id),true):!over&&p.taken<p.max&&btn('Unirme al plan',()=>join(p.code),true),ibtn('share','Compartir',()=>sharePlan(p))));
  }catch{}
 }
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
@@ -254,7 +256,7 @@ function menu(){
   ibtn('help','Cómo funciona',()=>section('Cómo funciona',['Elegí tu ciudad y la distancia.','Mirá los planes cercanos o creá uno.','Al unirte entrás al chat. El punto de encuentro aparece cuando son 3.','La cuenta regresiva marca cuánto falta. El chat se cierra 30 minutos después.','Después, quien organizó marca quién asistió.','No es una app de citas ni de encuentros amorosos.'])),
   ibtn('shield','Consejos de seguridad',()=>section('Consejos',['Avisale a alguien de confianza dónde vas y con quién.','Encontrate solo en lugares públicos.','No compartas teléfono, dirección ni plata.','Andá y volvé por tu cuenta.','Si algo te incomoda, andate, bloqueá y reportá.','Ante un peligro, llamá al 911.'])),
   signed?ibtn('logout','Cerrar sesión',async()=>{await db.auth.signOut();dlg.close()}):btn('Entrar',login)),
-  el('p',{className:'muted',textContent:'Versión 11'}));
+  el('p',{className:'muted',textContent:'Versión 12'}));
 }
 function need(next){
  if(nick)return next();
@@ -317,8 +319,8 @@ async function showProfile(who,back){
   stat(p.joined,'planes a los que se unió'),stat(p.attended,'asistencias confirmadas'),stat(p.missed,'faltas'),stat(p.created,'planes que organizó'),
   ...(own?[...planList('Mis planes',p.history.filter(h=>h.host),'Todavía no creaste planes.'),...planList('Planes a los que me uní',p.history.filter(h=>!h.host),'Todavía no te uniste a ninguno.')]:[]),
   own&&el('p',{className:'row'},btn('Personas bloqueadas',showBlocked),btn('Borrar mi cuenta',async()=>{
-   if(!confirm('¿Borrar tu cuenta? Se eliminan tus planes y mensajes. No se puede deshacer.'))return;
-   await rpc('aa_delete_account');await db.auth.signOut({scope:'local'});nick=null;signed=false;dlg.close();alert('Tu cuenta fue borrada.')})),
+   if(!confirm('¿Borrar tu cuenta? Tus planes dejan de verse y no se puede deshacer. Si hay reportes sin revisar, los datos se guardan hasta 90 días.'))return;
+   const r=await rpc('aa_delete_account');await db.auth.signOut({scope:'local'});nick=null;signed=false;dlg.close();alert(r==='cerrada'?'Tu cuenta quedó cerrada. Los datos se guardan hasta que se revisen los reportes, como máximo 90 días.':'Tu cuenta fue borrada.')})),
   back&&btn('Volver al chat',()=>chat(back)));
 }
 function profile(next){
@@ -334,9 +336,9 @@ function profile(next){
    await load();dlg.close();if(store('aa_pending')&&store('aa_pending')!=='null')openShared();else if(next)next()},true));
 }
 
-function join(id){
+function join(code){
  return need(()=>open(el('h2',{textContent:'Antes de sumarte'}),el('ul',{},...['Avisale a alguien de confianza dónde vas.','No compartas teléfono, dirección ni plata.','Andá y volvé por tu cuenta.','Si algo te incomoda, andate y reportá.'].map(t=>el('li',{textContent:t}))),
-  btn('Entendido, unirme',async()=>{await rpc('aa_join',{p_plan:id});await chat(id)},true)));
+  btn('Entendido, unirme',async()=>{await chat(await rpc('aa_join',{p_code:code}))},true)));
 }
 
 async function chat(id){
@@ -402,7 +404,7 @@ $('#legal').onclick=()=>open(el('h2',{textContent:'Privacidad y términos'}),
  ['Qué guardamos','Email, apodo, fecha de nacimiento, planes, mensajes, asistencia, bloqueos y reportes. De cada plan, la ubicación aproximada de su ciudad.'],
  ['Quién lo ve','Tu email y fecha de nacimiento no se muestran. El punto de encuentro y el chat, solo quienes están en el plan.'],
  ['Servicios que usamos','Supabase (cuentas y datos), Vercel (alojamiento), jsDelivr (código de la app), OpenStreetMap (búsqueda de ciudades) y un proveedor de email.'],
- ['Tus datos','Podés borrar tu cuenta desde Mi perfil.'+(CONTACTO?' Para ver o corregir tus datos, escribí a '+CONTACTO+'.':'')]]
+ ['Tus datos','Podés borrar tu cuenta desde Mi perfil. Si hay reportes sin revisar sobre vos o tus planes, la cuenta se cierra y sus datos (incluido el email) se guardan hasta revisarlos, como máximo 90 días. Las cuentas suspendidas se conservan para impedir que vuelvan.'+(CONTACTO?' Para ver o corregir tus datos, escribí a '+CONTACTO+'.':'')]]
  .flatMap(([t,x])=>[el('h2',{textContent:t}),el('p',{textContent:x})]));
 $('#contact').textContent=[RESPONSABLE&&'Responsable: '+RESPONSABLE,CONTACTO&&'Contacto: '+CONTACTO].filter(Boolean).join(' · ');
 $('#safe').onclick=()=>open(el('h2',{textContent:'Cómo te cuidamos'}),el('ul',{},...['Solo mayores de 18, según la fecha de nacimiento declarada. No verificamos documentos.','El punto de encuentro aparece recién cuando hay 3 anotados.','Sin teléfonos, redes ni links en el chat.','Podés reportar y bloquear. Un plan con 3 reportes de personas distintas se oculta.','Quien organiza puede sacar participantes.','Ante un peligro, llamá al 911.','No es una app de citas ni de encuentros amorosos.'].map(t=>el('li',{textContent:t}))));
