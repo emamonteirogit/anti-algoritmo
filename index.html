@@ -48,7 +48,7 @@ header .bell[hidden]{display:none}
 </head>
 <body>
 <style>header{display:flex;justify-content:space-between;align-items:center}.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;color:#fff}.logo img{width:48px;height:48px;border-radius:14px}.logo b{color:var(--pink)}header button{background:var(--pink);border-color:var(--pink);color:#fff;font-size:13px}.tag{font-size:.75rem;color:#a9b1cc}</style>
-<header><div class="logo"><img src="logo.png" alt="Logo Anti-Algoritmo"><span>Anti-Algoritmo<b>.</b></span></div><div class="row"><button id="bell" class="bell" hidden aria-label="Notificaciones"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="count" hidden></span></button><button id="who">Entrar</button><button id="menu" aria-label="Menú"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></header>
+<header><div class="logo"><img src="icon-192.png" alt="Logo Anti-Algoritmo"><span>Anti-Algoritmo<b>.</b></span></div><div class="row"><button id="bell" class="bell" hidden aria-label="Notificaciones"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="count" hidden></span></button><button id="who">Entrar</button><button id="menu" aria-label="Menú"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></header>
 <style>.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:var(--muted);font-size:.9rem}.hero{background:#fff;border-radius:24px;padding:22px}.hero h1{margin-top:0}.pink{background:#fff0f6;color:#7a1035;border-radius:16px;padding:14px;font-size:14px;font-weight:700}h3.sec{color:#fff;margin:18px 0 4px}#q{width:100%;margin-top:14px}.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0}.chips button{white-space:nowrap;padding:7px 12px}.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0}.card{border-radius:22px}.chips button.p{background:var(--card);color:#fff;background:#ff3d81}</style>
 <main>
 <div class="hero"><h1>Menos scroll.<br>Más mundo real.</h1>
@@ -67,7 +67,7 @@ header .bell[hidden]{display:none}
 <style>dialog{width:min(94vw,520px);max-height:90vh;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px;overflow:auto}dialog::backdrop{background:#000b}dialog label{display:block;margin:10px 0;font-size:.9rem}dialog label>input:not([type=checkbox]),dialog label>select,dialog label>textarea{display:block;width:100%;margin-top:4px}.err{color:var(--bad);min-height:1.4em}.msgs{max-height:34vh;overflow:auto;margin:10px 0}.msg{background:#f1f5f9;border-radius:12px;padding:8px 10px;margin:6px 0;overflow-wrap:anywhere}.lock{border:1px solid var(--bad);border-radius:12px;padding:10px}.msg button,.who button{font-size:.75rem;padding:3px 8px;margin-left:6px}.who span{display:block;margin:4px 0}</style>
 <dialog id="dlg"></dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script>
 const db=window.supabase.createClient('https://igpthncxfiphhufwlleq.supabase.co','sb_publishable_Z9RbPeIMiikK86wkxBKdIA_kZ30y5D0');
 const $=s=>document.querySelector(s),dlg=$('#dlg');
@@ -115,9 +115,9 @@ function render(){
   el('div',{className:'muted',textContent:`${p.category} · ${p.zone} · ${when(p.starts_at)} · ${p.taken}/${p.max} · organiza ${p.host}`}),
   countdown(p.starts_at),
   p.description&&el('p',{textContent:p.description}),
-  el('p',{className:'row'},p.mine?btn(p.locked?'Ver chat (cerrado)':'Abrir chat',()=>chat(p.id),true):p.locked?el('span',{className:'muted',textContent:'Chat bloqueado'}):p.taken>=p.max?el('span',{className:'muted',textContent:'Completo'}):btn('Unirme al plan',()=>join(p.id),true),
-   ibtn('share','Compartir',()=>sharePlan(p)),btn('Reportar',()=>need(()=>report(p.id,null)))));
- const live=items.filter(p=>!p.locked),done=items.filter(p=>p.locked);
+  el('p',{className:'row'},p.mine?btn(closed(p.starts_at)?'Ver chat (cerrado)':'Abrir chat',()=>chat(p.id),true):p.locked?el('span',{className:'muted',textContent:'Ya empezó'}):p.taken>=p.max?el('span',{className:'muted',textContent:'Completo'}):btn('Unirme al plan',()=>join(p.id),true),
+   !p.locked&&ibtn('share','Compartir',()=>sharePlan(p)),btn('Reportar',()=>need(()=>report(p.id,null)))));
+ const live=items.filter(p=>!p.locked),now=items.filter(p=>p.locked&&Date.now()-Date.parse(p.starts_at)<72e5),done=items.filter(p=>p.locked&&!now.includes(p));
  $('#list').replaceChildren(el('h3',{className:'sec',textContent:'Activos'}),...live.map(draw));
  if(!live.length)$('#list').append(el('div',{className:'card'},el('h2',{textContent:loc?'Todavía no hay planes cerca':'¿Dónde estás?'}),el('p',{textContent:loc?'Ampliá la distancia o armá el primero.':'Elegí tu ciudad para ver los planes cercanos.'}),loc?btn('Crear un plan',()=>need(create),true):btn('Elegir ciudad',()=>place(),true)));
  if(!live.length&&!q&&cat==='Todos')$('#list').append(el('h3',{className:'sec',textContent:'Así se ve un plan'}),...[
@@ -125,6 +125,7 @@ function render(){
   ['Fútbol 5, faltan jugadores','Deporte · Canchas del club · Jueves 20:00 · 7/10 lugares ocupados'],
   ['Caminata al atardecer','Aire libre · Parque · Domingo 19:00 · 2/8 lugares ocupados']
  ].map(([t,d])=>el('div',{className:'card example'},el('span',{className:'badge',textContent:'Ejemplo'}),el('h2',{textContent:t}),el('div',{className:'muted',textContent:d}))));
+ if(now.length)$('#list').append(el('h3',{className:'sec',textContent:'En curso'}),...now.map(draw));
  if(done.length)$('#list').append(el('h3',{className:'sec',textContent:'Terminados'}),...done.map(draw));
 }
 
@@ -149,16 +150,18 @@ function place(next){
    loc&&btn('Guardar distancia',()=>pick(loc.name,loc.lat,loc.lng))),
   err,found,el('p',{className:'muted',textContent:'Búsqueda de ciudades: © OpenStreetMap'}));
 }
+const GRACE=30*6e4;
+const closed=at=>Date.now()>=Date.parse(at)+GRACE;
 function left(at){
  const s=Math.ceil((Date.parse(at)-Date.now())/1000);
- if(s<=0)return 'Llegó la hora · chat cerrado';
+ if(s<=0)return closed(at)?'Empezó · chat cerrado':'En curso · el chat cierra en '+Math.ceil((Date.parse(at)+GRACE-Date.now())/6e4)+' min';
  const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
  return 'Empieza en '+(h?h+' h ':'')+m+' min '+String(s%60).padStart(2,'0')+' s';
 }
 function countdown(at){const n=el('div',{className:'count'},icon('clock'),left(at));n.dataset.at=at;return n}
 setInterval(()=>document.querySelectorAll('.count').forEach(n=>{
  const t=left(n.dataset.at);if(t===n.textContent)return;
- const ended=t.startsWith('Llegó')&&!n.textContent.startsWith('Llegó');n.lastChild.textContent=t;if(ended&&!dlg.open)load()}),1000);
+ const ended=n.textContent.startsWith('Empieza')&&!t.startsWith('Empieza');n.lastChild.textContent=t;if(ended&&!dlg.open)load()}),1000);
 
 // Avisos: se consultan cada 15 segundos mientras la app está abierta.
 let since=null,notes=[],unread=0,owner=null,chatOpen=null;const seen=new Set();
@@ -185,12 +188,17 @@ async function share(title,text,url){
    el('a',{className:'wa',href:'https://wa.me/?text='+encodeURIComponent(full),target:'_blank',rel:'noopener',textContent:'Enviar por WhatsApp'})));
 }
 const shareApp=()=>share('Anti-Algoritmo','Menos scroll, más mundo real. Sumate a planes cerca tuyo:',location.origin+'/');
-const sharePlan=p=>share(p.title,`Plan en Anti-Algoritmo: "${p.title}" (${p.zone}, ${when(p.starts_at)}). Sumate:`,location.origin+'/#plan-'+p.id);
+const sharePlan=p=>share(p.title,`Plan en Anti-Algoritmo: "${p.title}" (${p.zone}, ${when(p.starts_at)}). Sumate:`,location.origin+'/#plan-'+p.code);
 // Abre un plan compartido, aunque quede lejos de la ubicación elegida.
 async function openShared(){
- const m=location.hash.match(/^#plan-(\d+)$/);if(!m)return;
+ const m=location.hash.match(/^#plan-([0-9a-f]{16})$/);
+ if(m)store('aa_pending',JSON.stringify({code:m[1],at:Date.now()}));
+ let code=m&&m[1];
+ if(!code)try{const x=JSON.parse(store('aa_pending'));if(x&&Date.now()-x.at<864e5)code=x.code}catch{}
+ if(!code)return;
+ if(nick){store('aa_pending','null');history.replaceState(null,'',location.pathname)}
  try{
-  const p=await rpc('aa_plan',{p_id:Number(m[1])});
+  const p=await rpc('aa_plan',{p_code:code});
   if(!p)return open(el('h2',{textContent:'Este plan ya no está disponible'}));
   const over=Date.parse(p.starts_at)<=Date.now();
   open(el('h2',{textContent:p.title}),el('p',{className:'muted',textContent:`${p.category} · ${p.zone} · ${when(p.starts_at)} · ${p.taken}/${p.max} · organiza ${p.host}`}),
@@ -243,10 +251,10 @@ function menu(){
   ibtn('bell','Notificaciones'+(unread?' ('+unread+')':''),showNotes),
   ibtn('share','Compartir la app',shareApp),
   ibtn('phone','Activar notificaciones',enableNotes),
-  ibtn('help','Cómo funciona',()=>section('Cómo funciona',['Elegí tu ciudad y la distancia.','Mirá los planes cercanos o creá uno.','Al unirte ves el punto de encuentro y entrás al chat.','La cuenta regresiva marca cuánto falta. A esa hora el chat se cierra.','Después, quien organizó marca quién asistió.','No es una app de citas ni de encuentros amorosos.'])),
+  ibtn('help','Cómo funciona',()=>section('Cómo funciona',['Elegí tu ciudad y la distancia.','Mirá los planes cercanos o creá uno.','Al unirte entrás al chat. El punto de encuentro aparece cuando son 3.','La cuenta regresiva marca cuánto falta. El chat se cierra 30 minutos después.','Después, quien organizó marca quién asistió.','No es una app de citas ni de encuentros amorosos.'])),
   ibtn('shield','Consejos de seguridad',()=>section('Consejos',['Avisale a alguien de confianza dónde vas y con quién.','Encontrate solo en lugares públicos.','No compartas teléfono, dirección ni plata.','Andá y volvé por tu cuenta.','Si algo te incomoda, andate, bloqueá y reportá.','Ante un peligro, llamá al 911.'])),
   signed?ibtn('logout','Cerrar sesión',async()=>{await db.auth.signOut();dlg.close()}):btn('Entrar',login)),
-  el('p',{className:'muted',textContent:'Versión 10'}));
+  el('p',{className:'muted',textContent:'Versión 11'}));
 }
 function need(next){
  if(nick)return next();
@@ -298,12 +306,19 @@ function planList(title,list,empty){
   new Date(h.starts_at).toLocaleDateString('es-AR')+(h.host?'':h.attended===true?' · asististe':h.attended===false?' · faltaste':' · sin confirmar'),
   btn('Ver',()=>chat(h.id)))):[el('p',{className:'muted',textContent:empty})])];
 }
+async function showBlocked(){
+ const list=await rpc('aa_blocked');
+ open(el('h2',{textContent:'Personas bloqueadas'}),...(list.length?list.map(n=>el('div',{className:'msg'},n,btn('Desbloquear',async()=>{await rpc('aa_unblock',{p_nick:n});await showBlocked()}))):[el('p',{textContent:'No bloqueaste a nadie.'})]));
+}
 async function showProfile(who,back){
  const p=await rpc('aa_profile',{p_nick:who}),own=who===nick;
  const stat=(n,t)=>el('div',{className:'msg'},el('b',{textContent:n+' '}),t);
  open(el('h2',{textContent:own?'Mi perfil: '+p.nick:p.nick}),el('p',{className:'muted',textContent:'En Anti-Algoritmo desde '+new Date(p.since).toLocaleDateString('es-AR')}),
   stat(p.joined,'planes a los que se unió'),stat(p.attended,'asistencias confirmadas'),stat(p.missed,'faltas'),stat(p.created,'planes que organizó'),
   ...(own?[...planList('Mis planes',p.history.filter(h=>h.host),'Todavía no creaste planes.'),...planList('Planes a los que me uní',p.history.filter(h=>!h.host),'Todavía no te uniste a ninguno.')]:[]),
+  own&&el('p',{className:'row'},btn('Personas bloqueadas',showBlocked),btn('Borrar mi cuenta',async()=>{
+   if(!confirm('¿Borrar tu cuenta? Se eliminan tus planes y mensajes. No se puede deshacer.'))return;
+   await rpc('aa_delete_account');await db.auth.signOut({scope:'local'});nick=null;signed=false;dlg.close();alert('Tu cuenta fue borrada.')})),
   back&&btn('Volver al chat',()=>chat(back)));
 }
 function profile(next){
@@ -316,7 +331,7 @@ function profile(next){
    try{nick=await rpc('aa_register',{p_nick:n.value,p_birth:born.value})}catch(x){
     if(/aa_profiles_id_fkey/.test(x.message)){await db.auth.signOut({scope:'local'});nick=null;signed=false;render();return open(el('h2',{textContent:'Esa sesión ya no sirve'}),el('p',{textContent:'La cuenta fue borrada. Creá una nueva o entrá con otra.'}),btn('Entrar',login,true))}
     return err.textContent=x.message}
-   await load();dlg.close();if(next)next()},true));
+   await load();dlg.close();if(store('aa_pending')&&store('aa_pending')!=='null')openShared();else if(next)next()},true));
 }
 
 function join(id){
@@ -337,18 +352,18 @@ async function chat(id){
   const c=await rpc('aa_chat',{p_plan:id});
   if(mine!==view)return;
   const key=JSON.stringify(c);if(key===last)return;last=key;
-  head.replaceChildren(el('h2',{textContent:c.title}),el('p',{textContent:`${when(c.starts_at)} · Punto de encuentro: ${c.point} (${c.zone})`}),countdown(c.starts_at),el('p',{},ibtn('share','Compartir plan',()=>sharePlan({id,title:c.title,zone:c.zone,starts_at:c.starts_at}))),el('p',{className:'muted',textContent:'Ante un peligro, llamá al 911.'}),
+  head.replaceChildren(el('h2',{textContent:c.title}),el('p',{textContent:`${when(c.starts_at)} · ${c.zone}`}),el('p',{textContent:c.point?'Punto de encuentro: '+c.point:'El punto de encuentro aparece cuando sean 3 anotados.'}),countdown(c.starts_at),el('p',{},!c.started&&ibtn('share','Compartir plan',()=>sharePlan(c))),el('p',{className:'muted',textContent:'Ante un peligro, llamá al 911.'}),
    el('div',{className:'muted who'},'Integrantes: ',...c.members.map(m=>el('span',{},m,
     btn('Perfil',()=>showProfile(m,id)),
-    c.host&&c.locked&&m!==nick&&btn(c.attendance[m]===true?'✓ Vino':'Vino',async()=>{await rpc('aa_attend',{p_plan:id,p_nick:m,p_came:true});await refresh()}),
-    c.host&&c.locked&&m!==nick&&btn(c.attendance[m]===false?'✓ No vino':'No vino',async()=>{await rpc('aa_attend',{p_plan:id,p_nick:m,p_came:false});await refresh()}),
+    c.host&&c.started&&m!==nick&&btn(c.attendance[m]===true?'✓ Vino':'Vino',async()=>{await rpc('aa_attend',{p_plan:id,p_nick:m,p_came:true});await refresh()}),
+    c.host&&c.started&&m!==nick&&btn(c.attendance[m]===false?'✓ No vino':'No vino',async()=>{await rpc('aa_attend',{p_plan:id,p_nick:m,p_came:false});await refresh()}),
     m!==nick&&btn('Bloquear',async()=>{if(confirm('¿Bloquear a '+m+'? No vas a ver sus mensajes ni sus planes.')){await rpc('aa_block',{p_nick:m});await refresh()}}),
     m!==nick&&btn('Reportar',()=>report(id,m)),
-    c.host&&!c.locked&&m!==nick&&btn('Sacar',async()=>{if(confirm('¿Sacar a '+m+' del plan?')){await rpc('aa_kick',{p_plan:id,p_nick:m});await refresh()}})))));
+    c.host&&!c.closed&&m!==nick&&btn('Sacar',async()=>{if(confirm('¿Sacar a '+m+' del plan?')){await rpc('aa_kick',{p_plan:id,p_nick:m});await refresh()}})))));
   msgs.replaceChildren(...c.messages.map(m=>el('div',{className:'msg'},el('b',{textContent:m.author+': '}),m.body)));
   msgs.scrollTop=msgs.scrollHeight;
-  bar.hidden=c.locked;
-  foot.replaceChildren(c.locked?el('p',{className:'lock',textContent:'Llegó la hora del plan: el chat quedó cerrado para todos.'}):c.host?'':el('p',{},btn('Salir del plan',async()=>{await rpc('aa_leave',{p_plan:id});dlg.close()})));
+  bar.hidden=c.closed;
+  foot.replaceChildren(c.closed?el('p',{className:'lock',textContent:'El chat de este plan quedó cerrado para todos.'}):c.host||c.started?'':el('p',{},btn('Salir del plan',async()=>{await rpc('aa_leave',{p_plan:id});dlg.close()})));
  }
  const tick=async()=>{try{await refresh()}catch(x){if(mine===view){err.textContent=x.message;bar.hidden=true}}if(mine===view)timer=setTimeout(tick,4000)};
  await tick();
@@ -379,7 +394,7 @@ $('#menu').onclick=menu;
 $('#bell').onclick=showNotes;
 $('#share').onclick=shareApp;
 window.addEventListener('hashchange',openShared);
-openShared();
+if(location.hash)openShared();
 $('#who').onclick=async()=>{if(!signed)return login();if(!nick)return profile();try{await showProfile(nick)}catch(x){alert(x.message)}};
 $('#legal').onclick=()=>open(el('h2',{textContent:'Privacidad y términos'}),
  ...[['Quién la usa','Solo mayores de 18. No es una app de citas. Los encuentros son en lugares públicos y cada persona es responsable de lo que hace en ellos.'],
@@ -387,10 +402,10 @@ $('#legal').onclick=()=>open(el('h2',{textContent:'Privacidad y términos'}),
  ['Qué guardamos','Email, apodo, fecha de nacimiento, planes, mensajes, asistencia, bloqueos y reportes. De cada plan, la ubicación aproximada de su ciudad.'],
  ['Quién lo ve','Tu email y fecha de nacimiento no se muestran. El punto de encuentro y el chat, solo quienes están en el plan.'],
  ['Servicios que usamos','Supabase (cuentas y datos), Vercel (alojamiento), jsDelivr (código de la app), OpenStreetMap (búsqueda de ciudades) y un proveedor de email.'],
- ['Tus datos',CONTACTO?'Podés pedir verlos, corregirlos o borrar tu cuenta escribiendo a '+CONTACTO+'.':'Tenés derecho a pedir verlos, corregirlos o borrarlos.']]
+ ['Tus datos','Podés borrar tu cuenta desde Mi perfil.'+(CONTACTO?' Para ver o corregir tus datos, escribí a '+CONTACTO+'.':'')]]
  .flatMap(([t,x])=>[el('h2',{textContent:t}),el('p',{textContent:x})]));
 $('#contact').textContent=[RESPONSABLE&&'Responsable: '+RESPONSABLE,CONTACTO&&'Contacto: '+CONTACTO].filter(Boolean).join(' · ');
-$('#safe').onclick=()=>open(el('h2',{textContent:'Cómo te cuidamos'}),el('ul',{},...['Edad: se pide la fecha de nacimiento y solo entran mayores de 18. Es una declaración, no verificamos documentos.','Reportes: en cada plan y cada persona. Con 3 reportes de personas distintas, un plan se oculta solo.','Bloqueo: dejás de ver los planes y mensajes de esa persona.','Ante un peligro, llamá al 911.','Email confirmado para cada cuenta. No es una app de citas ni de encuentros amorosos.','El punto exacto solo lo ven quienes se unen.','Planes de 3 a 20 personas.','Sin teléfonos ni links en el chat.','Podés reportar, bloquear y salir de un plan.','Quien organiza puede sacar participantes.'].map(t=>el('li',{textContent:t}))));
+$('#safe').onclick=()=>open(el('h2',{textContent:'Cómo te cuidamos'}),el('ul',{},...['Solo mayores de 18, según la fecha de nacimiento declarada. No verificamos documentos.','El punto de encuentro aparece recién cuando hay 3 anotados.','Sin teléfonos, redes ni links en el chat.','Podés reportar y bloquear. Un plan con 3 reportes de personas distintas se oculta.','Quien organiza puede sacar participantes.','Ante un peligro, llamá al 911.','No es una app de citas ni de encuentros amorosos.'].map(t=>el('li',{textContent:t}))));
 db.auth.onAuthStateChange((ev,session)=>setTimeout(async()=>{
  if(ev==='PASSWORD_RECOVERY'){signed=true;try{nick=await rpc('aa_me')}catch{}return newPassword()}
  const was=signed;signed=!!session;
@@ -398,6 +413,7 @@ db.auth.onAuthStateChange((ev,session)=>setTimeout(async()=>{
  useNotes(nick);
  await load();
  events();
+ if(nick&&store('aa_pending')&&store('aa_pending')!=='null')openShared();
  if(signed&&!nick&&!was&&ev!=='PASSWORD_RECOVERY')profile();
 },0));
 setInterval(()=>{if(!dlg.open)load()},30000);
