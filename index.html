@@ -16,10 +16,11 @@ button{cursor:pointer;font-weight:600}button{border-radius:999px;font-weight:800
 button:disabled,input:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--pink);outline-offset:2px}
 </style>
+<style>.count{font-weight:800;color:#007a6e;margin-top:6px;font-variant-numeric:tabular-nums}.menu{display:grid;gap:8px}.toast{position:fixed;left:12px;right:12px;bottom:14px;margin:auto;max-width:460px;z-index:50;background:#070f2b;color:#fff;border:2px solid #ff3d81;border-radius:16px;text-align:left;overflow-wrap:anywhere}#where button{color:#0b1220;margin-left:6px}.logo{font-size:17px;white-space:nowrap}.logo img{width:40px;height:40px}header .row{flex-wrap:nowrap}header button{white-space:nowrap;padding:9px 12px}</style>
 </head>
 <body>
 <style>header{display:flex;justify-content:space-between;align-items:center}.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;color:#fff}.logo img{width:48px;height:48px;border-radius:14px}.logo b{color:var(--pink)}header button{background:var(--pink);border-color:var(--pink);color:#fff;font-size:13px}.tag{font-size:.75rem;color:#a9b1cc}</style>
-<header><div class="logo"><img src="logo.png" alt="Logo Anti-Algoritmo"><span>Anti-Algoritmo<b>.</b></span></div><button id="who">Entrar</button></header>
+<header><div class="logo"><img src="logo.png" alt="Logo Anti-Algoritmo"><span>Anti-Algoritmo<b>.</b></span></div><div class="row"><button id="who">Entrar</button><button id="menu" aria-label="Menú">☰</button></div></header>
 <style>.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:var(--muted);font-size:.9rem}.hero{background:#fff;border-radius:24px;padding:22px}.hero h1{margin-top:0}.pink{background:#fff0f6;color:#7a1035;border-radius:16px;padding:14px;font-size:14px;font-weight:700}h3.sec{color:#fff;margin:18px 0 4px}#q{width:100%;margin-top:14px}.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0}.chips button{white-space:nowrap;padding:7px 12px}.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0}.card{border-radius:22px}.chips button.p{background:var(--card);color:#fff;background:#ff3d81}</style>
 <main>
 <div class="hero"><div class="muted"><b>MENOS SCROLL. MÁS MUNDO REAL.</b></div>
@@ -49,7 +50,7 @@ const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(t
 const btn=(text,fn,p)=>el('button',{type:'button',textContent:text,className:p?'p':'',onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await fn()}catch(x){alert(x.message||'No se pudo completar. Probá de nuevo.')}finally{b.disabled=false}}});
 const rpc=async(f,a)=>{const{data,error}=await db.rpc(f,a);if(error)throw new Error(error.message);return data};
 const when=t=>new Date(t).toLocaleString('es-AR',{weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false});
-const stop=()=>{view++;clearTimeout(timer)};
+const stop=()=>{chatOpen=null;view++;clearTimeout(timer)};
 function open(...kids){stop();dlg.replaceChildren(...kids.filter(Boolean),el('p',{},btn('Cerrar',()=>dlg.close())));if(!dlg.open)dlg.showModal()}
 dlg.addEventListener('close',()=>{stop();load()});
 
@@ -65,6 +66,7 @@ function render(){
  const items=plans.filter(p=>(cat==='Todos'||p.category===cat)&&(p.title+' '+p.zone).toLowerCase().includes(q)).map(p=>({...p,locked:Date.parse(p.starts_at)<=Date.now()}));
  const draw=p=>el('div',{className:'card'},el('h2',{textContent:p.title}),
   el('div',{className:'muted',textContent:`${p.category} · ${p.zone} · ${when(p.starts_at)} · ${p.taken}/${p.max} · organiza ${p.host}`}),
+  countdown(p.starts_at),
   p.description&&el('p',{textContent:p.description}),
   el('p',{className:'row'},p.mine?btn(p.locked?'Ver chat (cerrado)':'Abrir chat',()=>chat(p.id),true):p.locked?el('span',{className:'muted',textContent:'Chat bloqueado'}):p.taken>=p.max?el('span',{className:'muted',textContent:'Completo'}):btn('Unirme al plan',()=>join(p.id),true),
    btn('Reportar',()=>need(()=>report(p.id,null)))));
@@ -94,6 +96,67 @@ function place(next){
     const{latitude:a,longitude:o}=pos.coords;let name='Tu ubicación';try{name=shortName(await geo(`reverse?zoom=10&lat=${a.toFixed(2)}&lon=${o.toFixed(2)}`))}catch{}pick(name,a,o)}),
    loc&&btn('Guardar distancia',()=>pick(loc.name,loc.lat,loc.lng))),
   err,found,el('p',{className:'muted',textContent:'Búsqueda de ciudades: © OpenStreetMap'}));
+}
+function left(at){
+ const s=Math.ceil((Date.parse(at)-Date.now())/1000);
+ if(s<=0)return '⏰ Llegó la hora · chat cerrado';
+ const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
+ return '⏳ Empieza en '+(h?h+' h ':'')+m+' min '+String(s%60).padStart(2,'0')+' s';
+}
+function countdown(at){const n=el('div',{className:'count',textContent:left(at)});n.dataset.at=at;return n}
+setInterval(()=>document.querySelectorAll('.count').forEach(n=>{
+ const t=left(n.dataset.at);if(t===n.textContent)return;
+ const ended=t.startsWith('⏰')&&!n.textContent.startsWith('⏰');n.textContent=t;if(ended&&!dlg.open)load()}),1000);
+
+// Avisos: se consultan cada 15 segundos mientras la app está abierta.
+let since=null,notes=[],chatOpen=null;const seen=new Set();
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+const noteText=e=>e.kind==='join'?`${e.who} se unió a "${e.title}"`:`${e.who} en "${e.title}": ${e.body}`;
+function toast(text,go){
+ const t=el('button',{type:'button',className:'toast',textContent:'🔔 '+text,onclick:()=>{t.remove();go()}});
+ (dlg.open?dlg:document.body).append(t);setTimeout(()=>t.remove(),6000);
+}
+async function system(e){
+ if(!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;
+ try{const r=await navigator.serviceWorker.ready;await r.showNotification('Anti-Algoritmo',{body:noteText(e),icon:'logo.png',tag:e.key})}catch{}
+}
+let asking=false;
+async function events(){
+ if(!nick||asking)return;asking=true;
+ const who=nick,k='aa_since_'+who;
+ try{
+  const from=since||store(k);
+  const d=await rpc('aa_events',{p_since:from?new Date(Date.parse(from)-5000).toISOString():null});
+  if(who===nick){
+   for(const e of d.events){
+    if(seen.has(who+e.key))continue;seen.add(who+e.key);
+    if(from&&Date.parse(e.at)<=Date.parse(from))continue;
+    notes.unshift(e);
+    if(chatOpen!==e.plan)toast(noteText(e),()=>chat(e.plan));
+    system(e);
+   }
+   since=d.now;store(k,since);
+  }
+ }catch{}finally{asking=false}
+}
+setInterval(events,15000);
+async function enableNotes(){
+ if(!('Notification' in window)||!('serviceWorker' in navigator))return alert('Este navegador no permite notificaciones. Igual vas a ver los avisos dentro de la app.');
+ await navigator.serviceWorker.register('sw.js');
+ const ok=await Notification.requestPermission();
+ alert(ok==='granted'?'Avisos activados. Llegan mientras la app siga abierta.':'No diste permiso. Podés cambiarlo en la configuración del navegador.');
+}
+function section(title,items){open(el('h2',{textContent:title}),el('ul',{},...items.map(t=>el('li',{textContent:t}))),btn('Volver al menú',menu))}
+function menu(){
+ open(el('h2',{textContent:'Menú'}),el('div',{className:'menu'},
+  btn('👤 Mi perfil',()=>need(()=>showProfile(nick))),
+  btn('🔔 Avisos recientes'+(notes.length?' ('+notes.length+')':''),()=>open(el('h2',{textContent:'Avisos'}),
+   ...(notes.length?notes.slice(0,20).map(e=>el('div',{className:'msg'},noteText(e),btn('Ver',()=>chat(e.plan)))):[el('p',{textContent:'Todavía no hay avisos.'})]),btn('Volver al menú',menu))),
+  btn('📲 Activar notificaciones',enableNotes),
+  btn('❓ Cómo funciona',()=>section('Cómo funciona',['Elegí tu ciudad y la distancia.','Mirá los planes cercanos o creá uno.','Al unirte ves el punto de encuentro y entrás al chat.','La cuenta regresiva marca cuánto falta. A esa hora el chat se cierra.','Después, quien organizó marca quién asistió.','No es una app de citas ni de encuentros amorosos.'])),
+  btn('🛡️ Consejos de seguridad',()=>section('Consejos',['Avisale a alguien de confianza dónde vas y con quién.','Encontrate solo en lugares públicos.','No compartas teléfono, dirección ni plata.','Andá y volvé por tu cuenta.','Si algo te incomoda, andate, bloqueá y reportá.','Ante un peligro, llamá al 911.'])),
+  signed?btn('🚪 Cerrar sesión',async()=>{await db.auth.signOut();notes=[];since=null;dlg.close()}):btn('Entrar',login)),
+  el('p',{className:'muted',textContent:'Versión 4'}));
 }
 function need(next){
  if(nick)return next();
@@ -141,7 +204,6 @@ async function showProfile(who,back){
   ...(own?p.history.map(h=>el('div',{className:'msg'},el('b',{textContent:h.title+' '}),
     `${new Date(h.starts_at).toLocaleDateString('es-AR')} · ${h.host?'organizaste':h.attended===true?'asististe':h.attended===false?'faltaste':'sin confirmar'}`,
     btn('Ver',()=>chat(h.id)))):[]),
-  own&&el('p',{},btn('Cerrar sesión',async()=>{await db.auth.signOut();dlg.close()})),
   back&&btn('Volver al chat',()=>chat(back)));
 }
 function profile(next){
@@ -168,11 +230,12 @@ async function chat(id){
  input.onkeydown=e=>{if(e.key==='Enter')send()};
  open(head,msgs,bar,err,foot);
  const mine=view;
+ chatOpen=id;
  async function refresh(){
   const c=await rpc('aa_chat',{p_plan:id});
   if(mine!==view)return;
   const key=JSON.stringify(c);if(key===last)return;last=key;
-  head.replaceChildren(el('h2',{textContent:c.title}),el('p',{textContent:`${when(c.starts_at)} · Punto de encuentro: ${c.point} (${c.zone})`}),
+  head.replaceChildren(el('h2',{textContent:c.title}),el('p',{textContent:`${when(c.starts_at)} · Punto de encuentro: ${c.point} (${c.zone})`}),countdown(c.starts_at),
    el('div',{className:'muted who'},'Integrantes: ',...c.members.map(m=>el('span',{},m,
     btn('Perfil',()=>showProfile(m,id)),
     c.host&&c.locked&&m!==nick&&btn(c.attendance[m]===true?'✓ Vino':'Vino',async()=>{await rpc('aa_attend',{p_plan:id,p_nick:m,p_came:true});await refresh()}),
@@ -210,16 +273,19 @@ function create(){
 
 $('#new').onclick=()=>need(create);
 $('#q').oninput=render;
-$('#who').onclick=async()=>{if(!signed)return login();if(!nick)return profile();await showProfile(nick)};
+$('#menu').onclick=menu;
+$('#who').onclick=async()=>{if(!signed)return login();if(!nick)return profile();try{await showProfile(nick)}catch(x){alert(x.message)}};
 $('#safe').onclick=()=>open(el('h2',{textContent:'Cómo te cuidamos'}),el('ul',{},...['Solo mayores de 18, con email confirmado. No es una app de citas ni de encuentros amorosos.','El punto exacto solo lo ven quienes se unen.','Planes de 3 a 20 personas.','Sin teléfonos ni links en el chat.','Podés reportar, bloquear y salir de un plan.','Quien organiza puede sacar participantes.'].map(t=>el('li',{textContent:t}))));
 db.auth.onAuthStateChange((ev,session)=>setTimeout(async()=>{
  if(ev==='PASSWORD_RECOVERY'){signed=true;try{nick=await rpc('aa_me')}catch{}return newPassword()}
  const was=signed;signed=!!session;
  try{nick=signed?await rpc('aa_me'):null}catch{nick=null}
  await load();
+ events();
  if(signed&&!nick&&!was&&ev!=='PASSWORD_RECOVERY')profile();
 },0));
 setInterval(()=>{if(!dlg.open)load()},30000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
