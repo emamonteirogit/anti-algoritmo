@@ -56,7 +56,7 @@ header .bell[hidden]{display:none}
 <p><b>Publicás un plan</b> (un mate en la plaza, fútbol, una caminata), <b>se suman otros</b> y se juntan.</p>
 <p class="muted">Sin perseguir likes ni seguidores: ves qué hay cerca y salís. En ciudades y pueblos de Argentina, para mayores de 18.</p>
 <p class="pink"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M4.9 4.9l14.2 14.2"/></svg>No es una app de citas ni de encuentros amorosos. Solo planes sanos, en lugares públicos, con varias personas.</p>
-<div class="row"><button class="p" id="new"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear un plan</button><button id="share"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartir app</button><button id="safe">Cómo te cuidamos</button></div></div>
+<div class="row"><button class="p" id="new"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear un plan</button><button id="share"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartir app</button><button id="install" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instalar app</button><button id="safe">Cómo te cuidamos</button></div></div>
 <input id="q" type="search" placeholder="Buscar: correr, truco, café…" aria-label="Buscar plan">
 <p class="tag" id="where"></p>
 <div class="chips" id="chips"></div>
@@ -68,7 +68,7 @@ header .bell[hidden]{display:none}
 <style>dialog{width:min(94vw,520px);max-height:90vh;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px;overflow:auto}dialog::backdrop{background:#000b}dialog label{display:block;margin:10px 0;font-size:.9rem}dialog label>input:not([type=checkbox]),dialog label>select,dialog label>textarea{display:block;width:100%;margin-top:4px}.err{color:var(--bad);min-height:1.4em}.msgs{max-height:34vh;overflow:auto;margin:10px 0}.msg{background:#f1f5f9;border-radius:12px;padding:8px 10px;margin:6px 0;overflow-wrap:anywhere}.lock{border:1px solid var(--bad);border-radius:12px;padding:10px}.msg button,.who button{font-size:.75rem;padding:3px 8px;margin-left:6px}.who span{display:block;margin:4px 0}</style>
 <dialog id="dlg"></dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" crossorigin="anonymous"></script>
 <script>
 const db=window.supabase.createClient('https://igpthncxfiphhufwlleq.supabase.co','sb_publishable_Z9RbPeIMiikK86wkxBKdIA_kZ30y5D0');
 const $=s=>document.querySelector(s),dlg=$('#dlg');
@@ -247,16 +247,29 @@ async function enableNotes(){
  alert(ok==='granted'?'Avisos activados. Llegan mientras la app siga abierta.':'No diste permiso. Podés cambiarlo en la configuración del navegador.');
 }
 function section(title,items){open(el('h2',{textContent:title}),el('ul',{},...items.map(t=>el('li',{textContent:t}))),btn('Volver al menú',menu))}
+// Instalación como app.
+let installEvent=null;
+const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const installButton=()=>{$('#install').hidden=installed()};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;installButton()});
+window.addEventListener('appinstalled',()=>{installEvent=null;$('#install').hidden=true});
+async function install(){
+ if(installEvent){const e=installEvent;installEvent=null;await e.prompt();return}
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ section('Instalar la app',ios?['Abrí esta página en Safari.','Tocá el botón Compartir.','Elegí "Agregar a inicio" y confirmá.']
+  :['Abrí esta página en Chrome.','Tocá los tres puntos, arriba a la derecha.','Elegí "Instalar app" o "Agregar a la pantalla principal".','Si la abriste desde WhatsApp o Instagram, primero tocá "Abrir en el navegador".']);
+}
 function menu(){
  open(el('h2',{textContent:'Menú'}),el('div',{className:'menu'},
   ibtn('user','Mi perfil',()=>need(()=>showProfile(nick))),
   ibtn('bell','Notificaciones'+(unread?' ('+unread+')':''),showNotes),
   ibtn('share','Compartir la app',shareApp),
+  !installed()&&ibtn('phone','Instalar app',install),
   ibtn('phone','Activar notificaciones',enableNotes),
   ibtn('help','Cómo funciona',()=>section('Cómo funciona',['Elegí tu ciudad y la distancia.','Mirá los planes cercanos o creá uno.','Al unirte entrás al chat. El punto de encuentro aparece cuando son 3.','La cuenta regresiva marca cuánto falta. El chat se cierra 30 minutos después.','Después, quien organizó marca quién asistió.','No es una app de citas ni de encuentros amorosos.'])),
   ibtn('shield','Consejos de seguridad',()=>section('Consejos',['Avisale a alguien de confianza dónde vas y con quién.','Encontrate solo en lugares públicos.','No compartas teléfono, dirección ni plata.','Andá y volvé por tu cuenta.','Si algo te incomoda, andate, bloqueá y reportá.','Ante un peligro, llamá al 911.'])),
   signed?ibtn('logout','Cerrar sesión',async()=>{await db.auth.signOut();dlg.close()}):btn('Entrar',login)),
-  el('p',{className:'muted',textContent:'Versión 12'}));
+  el('p',{className:'muted',textContent:'Versión 13'}));
 }
 function need(next){
  if(nick)return next();
@@ -393,6 +406,9 @@ function create(){
 $('#new').onclick=()=>need(create);
 $('#q').oninput=render;
 $('#menu').onclick=menu;
+$('#install').onclick=install;
+installButton();
+window.addEventListener('online',load);
 $('#bell').onclick=showNotes;
 $('#share').onclick=shareApp;
 window.addEventListener('hashchange',openShared);
