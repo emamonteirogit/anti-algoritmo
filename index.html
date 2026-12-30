@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Anti-Algoritmo · Planes espontáneos</title>
+<meta name="theme-color" content="#070f2b">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://antialgoritmo.vercel.app/">
+<meta property="og:title" content="Anti-Algoritmo · Menos scroll, más mundo real">
+<meta property="og:description" content="Publicás un plan, se suman otros y se juntan. No es una app de citas.">
+<meta property="og:image" content="https://antialgoritmo.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Planes espontáneos con gente real, en lugares públicos. Sin likes, seguidores ni algoritmo.">
 <style>
 :root{--bg:#070f2b;--card:#fff;--text:#0b1220;--muted:#64748b;--line:#cbd5e1;--bad:#dc2626;--pink:#ff3d81;--grad:linear-gradient(90deg,#ff6b35,#ff3d81,#00c9b7);--font:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
@@ -234,7 +246,7 @@ function menu(){
   ibtn('help','Cómo funciona',()=>section('Cómo funciona',['Elegí tu ciudad y la distancia.','Mirá los planes cercanos o creá uno.','Al unirte ves el punto de encuentro y entrás al chat.','La cuenta regresiva marca cuánto falta. A esa hora el chat se cierra.','Después, quien organizó marca quién asistió.','No es una app de citas ni de encuentros amorosos.'])),
   ibtn('shield','Consejos de seguridad',()=>section('Consejos',['Avisale a alguien de confianza dónde vas y con quién.','Encontrate solo en lugares públicos.','No compartas teléfono, dirección ni plata.','Andá y volvé por tu cuenta.','Si algo te incomoda, andate, bloqueá y reportá.','Ante un peligro, llamá al 911.'])),
   signed?ibtn('logout','Cerrar sesión',async()=>{await db.auth.signOut();dlg.close()}):btn('Entrar',login)),
-  el('p',{className:'muted',textContent:'Versión 7'}));
+  el('p',{className:'muted',textContent:'Versión 8'}));
 }
 function need(next){
  if(nick)return next();
